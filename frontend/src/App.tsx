@@ -63,6 +63,7 @@ export default function App() {
 
   const detectAndLoad = useCallback(async () => {
     setLoading(true);
+    // 1. Mode B (Local): live FastAPI backend
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 1600);
@@ -77,8 +78,24 @@ export default function App() {
         return;
       }
     } catch {
-      // No local FastAPI backend reachable -> seamlessly switch to Mode A (Online / Vercel)
+      // Not running local FastAPI backend — fall through to static snapshot
     }
+
+    // 2. Mode A (Vercel / Static): load Shahid's real sanitized snapshot directly
+    try {
+      const res = await fetch('/wrapped_2026.json');
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const json: WrappedData = await res.json();
+        setData(json);
+        setMode('imported');
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // No static snapshot present — fall back to online landing
+    }
+
     setData(DEMO_WRAPPED_DATA);
     setMode('online_landing');
     setLoading(false);
@@ -358,11 +375,6 @@ export default function App() {
             {mode === 'demo' && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#C6FF00]/15 border border-[#C6FF00]/40 text-[11px] font-bold tracking-wider uppercase text-[#C6FF00]">
                 Demo Mode
-              </span>
-            )}
-            {mode === 'imported' && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-[11px] font-bold tracking-wider uppercase text-[#00E5FF]">
-                Imported Report
               </span>
             )}
             {mode !== 'online_landing' && (
