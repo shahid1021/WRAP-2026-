@@ -501,6 +501,7 @@ def run_analytics(refresh: bool = False) -> Dict[str, Any]:
 
     # Assemble final payload
     payload: Dict[str, Any] = {
+        "schema_version": "1.0",
         "meta": {
             "user_display_name": USER_DISPLAY_NAME,
             "user_full_name": USER_FULL_NAME,

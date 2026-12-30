@@ -1,51 +1,62 @@
-# Windows Wrapped 2026 — Shahid
+# Windows Wrapped 2026
 
-A 100% local, privacy-first interactive storytelling app inspired by Spotify Wrapped and Windows 11 Fluent Design. It analyzes real historical usage recovered from this Windows 11 laptop — **zero fabricated data, zero hardcoded statistics, zero cloud uploads**.
+A privacy-first interactive storytelling app inspired by Spotify Wrapped and Windows 11 Fluent Design. Analyze your real Windows 11 usage with **zero fabricated statistics and zero cloud uploads**.
 
-## Quick Launch
+---
 
-Double-click **`Start-Windows-Wrapped.bat`**.
+## Two Operating Modes
 
-It automatically:
-1. Checks Python dependencies (`fastapi`, `uvicorn`, etc.).
-2. Collects & validates real Windows usage statistics (`python -m backend.analytics`).
-3. Builds the React frontend if `frontend/dist` is not present.
-4. Starts the local FastAPI server strictly on `http://127.0.0.1:8000` and opens your browser.
+### Mode A — Online (Vercel / Static Web)
+Visitors can:
+1. Open the website and experience the existing intro & animations.
+2. **Download `WindowsWrapped-Scanner.exe`** (from GitHub Releases).
+3. Run the scanner locally (no Python required) to save `windows-wrapped-2026.json`.
+4. **Import My Data** via drag-and-drop — validated & processed **100% inside the browser** (never uploaded).
+5. **Explore Demo** — clearly labeled fictional `DEMO MODE` preview.
+6. Export their summary card as a high-resolution PNG.
 
-To refresh data later: run **`Refresh-Data.bat`** (or click **Refresh Data** inside the app).  
-To stop the server: run **`Stop-Windows-Wrapped.bat`**.
+### Mode B — Local (Automatic Windows Detection)
+When running locally on Windows 11, double-click **`Start-Windows-Wrapped.bat`**.
+It automatically runs the read-only Python/FastAPI backend (`127.0.0.1:8000`), collects real Windows usage statistics, validates them, and opens the app in your browser.
 
-## Controls
+---
 
-- **Arrow keys / Scroll wheel / Swipe**: Navigate scenes
-- **Spacebar**: Play / pause auto-play mode
-- **F**: Toggle fullscreen
-- **Top progress bar**: Jump directly to any of the 14 scenes
-- **Coverage badge**: Open the full Dashboard & Data Transparency modal
-- **Sound icon**: Optional gentle ambient audio (disabled until you click)
-- **Scene 13**: Export your summary card as a high-resolution PNG
+## Vercel Deployment (Fixes `FASTAPI_ENTRYPOINT_NOT_FOUND`)
 
-## Optional: Accurate 2027 Tracking
+Vercel previously scanned the repo root, detected `fastapi` inside `requirements.txt` and `backend/main.py`, and attempted to deploy the local Windows Python backend as a serverless app.
 
-Want complete, exact per-app foreground hours for 2027? Run the optional lightweight tracker:
+This repo now includes [`vercel.json`](vercel.json) and [`.vercelignore`](.vercelignore) so Vercel deploys **only** the static React + Vite frontend (`frontend/`).
 
-```powershell
-python tracker\screen_tracker.py --tray
+### Exact Vercel Dashboard Settings
+- **Framework Preset:** `Vite`
+- **Root Directory:** *(leave blank / repo root — `vercel.json` handles `frontend/`)*
+- **Install Command:** `cd frontend && npm install --no-audit --no-fund`
+- **Build Command:** `cd frontend && npm run build`
+- **Output Directory:** `frontend/dist`
+
+---
+
+## Standalone Windows Scanner (`WindowsWrapped-Scanner.exe`)
+
+Build locally on Windows with PyInstaller:
+```bat
+scanner\build_scanner.bat
 ```
+Output: `dist\WindowsWrapped-Scanner.exe`
 
-- Records **only** the foreground executable name, category, timestamps, and duration into `data/tracker.db`.
-- No keystrokes, no clipboard, no screenshots, no browser URLs, no startup registration.
-- To delete collected tracker data: `python tracker\screen_tracker.py --delete-data`.
+To make the website's **Download Scanner** button work publicly:
+1. Go to your GitHub repo **Releases → Draft a new release**.
+2. Upload `dist\WindowsWrapped-Scanner.exe` as a release asset.
+3. Publish the release. The website links to:
+   `https://github.com/shahid1021/WRAP-2026-/releases/latest/download/WindowsWrapped-Scanner.exe`
 
-## Optional: Unlock SRUM Data (Admin)
+---
 
-Windows restricts `C:\Windows\System32\sru\SRUDB.dat` and `powercfg /srumutil` to Administrators. If you wish to unlock ~30–60 days of official Windows per-app energy & foreground data:
+## Local Scripts & Privacy
 
-1. Right-click `scripts\export_srum_admin.bat` → **Run as administrator**.
-2. Run **`Refresh-Data.bat`**.
-
-## Troubleshooting
-
-- **Backend not reachable**: Make sure port `8000` isn't blocked or already in use. Run `Stop-Windows-Wrapped.bat` then `Start-Windows-Wrapped.bat`.
-- **No frontend build**: Run `cd frontend && npm install && npm run build`.
-- **Privacy**: Everything in `data/` (raw XML, caches, SQLite DBs, JSON reports) is listed in `.gitignore`. Do not commit personal usage reports.
+- **`Start-Windows-Wrapped.bat`** — One-click local launch (Mode B).
+- **`Refresh-Data.bat`** — Re-run read-only Windows data collection.
+- **`Stop-Windows-Wrapped.bat`** — Stop the local server on port `8000`.
+- **`scripts\export_srum_admin.bat`** — Optional elevated SRUM export (`powercfg /srumutil`).
+- **`tracker\screen_tracker.py --tray`** — Optional lightweight tracker for 2027 (no auto-start, no keystrokes, no screenshots).
+- **Privacy:** All raw databases, reports, and `windows-wrapped-2026.json` are excluded from Git and Vercel.

@@ -27,7 +27,11 @@ import { AnimatedCounter } from './AnimatedCounter';
 import { AppBadge } from './AppBadge';
 
 /* SCENE 01 — INTRO */
-export const SceneIntro: React.FC<{ data: WrappedData; onStart: () => void }> = ({ data, onStart }) => {
+export const SceneIntro: React.FC<{
+  data: WrappedData;
+  onStart: () => void;
+  onlineActions?: React.ReactNode;
+}> = ({ data, onStart, onlineActions }) => {
   const cov = data.meta.data_coverage;
   return (
     <SceneShell
@@ -64,7 +68,7 @@ export const SceneIntro: React.FC<{ data: WrappedData; onStart: () => void }> = 
           transition={{ delay: 0.4, duration: 0.7 }}
           className="font-display text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight leading-[1.02]"
         >
-          Hey {data.meta.user_display_name}.
+          {onlineActions ? 'Your Year, Rewound.' : `Hey ${data.meta.user_display_name}.`}
         </motion.h1>
 
         <motion.p
@@ -82,22 +86,34 @@ export const SceneIntro: React.FC<{ data: WrappedData; onStart: () => void }> = 
           transition={{ delay: 0.9 }}
           className="text-base md:text-lg text-white/50 mt-4 max-w-md"
         >
-          Let&apos;s rewind 2026 — powered strictly by real records from your{' '}
-          {data.meta.hardware.model || 'Windows 11 laptop'}.
+          {onlineActions
+            ? 'Scan your Windows 11 laptop privately, import the JSON report in your browser, or explore a fictional demo.'
+            : `Let's rewind 2026 — powered strictly by real records from your ${data.meta.hardware.model || 'Windows 11 laptop'}.`}
         </motion.p>
 
-        <motion.button
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.15 }}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.97 }}
-          onClick={onStart}
-          className="mt-10 inline-flex items-center gap-3 px-8 py-4 rounded-full bg-white text-[#08090D] font-display font-bold text-base md:text-lg shadow-2xl shadow-[#0078FF]/25 hover:bg-[#00E5FF] transition-colors"
-        >
-          Begin Rewind
-          <ArrowRight size={20} />
-        </motion.button>
+        {onlineActions ? (
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 1.05 }}
+            className="mt-9 flex flex-col items-center gap-3"
+          >
+            {onlineActions}
+          </motion.div>
+        ) : (
+          <motion.button
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 1.15 }}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.97 }}
+            onClick={onStart}
+            className="mt-10 inline-flex items-center gap-3 px-8 py-4 rounded-full bg-white text-[#08090D] font-display font-bold text-base md:text-lg shadow-2xl shadow-[#0078FF]/25 hover:bg-[#00E5FF] transition-colors"
+          >
+            Begin Rewind
+            <ArrowRight size={20} />
+          </motion.button>
+        )}
 
         <motion.div
           initial={{ opacity: 0 }}
@@ -105,9 +121,19 @@ export const SceneIntro: React.FC<{ data: WrappedData; onStart: () => void }> = 
           transition={{ delay: 1.35 }}
           className="mt-8 text-xs text-white/40 flex flex-wrap items-center justify-center gap-x-4 gap-y-1"
         >
-          <span>Coverage: {cov.covered_days} of {cov.days_elapsed_2026} days ({cov.coverage_percent}%)</span>
-          <span>·</span>
-          <span>Use Arrow Keys or Space</span>
+          {onlineActions ? (
+            <>
+              <span>100% browser-local processing</span>
+              <span>·</span>
+              <span>Zero uploads</span>
+            </>
+          ) : (
+            <>
+              <span>Coverage: {cov.covered_days} of {cov.days_elapsed_2026} days ({cov.coverage_percent}%)</span>
+              <span>·</span>
+              <span>Use Arrow Keys or Space</span>
+            </>
+          )}
         </motion.div>
       </div>
     </SceneShell>

@@ -11,8 +11,13 @@ import {
   Volume2,
   VolumeX,
   Database,
+  Upload,
+  Download,
+  Sparkles,
+  LogOut,
 } from 'lucide-react';
 import type { WrappedData } from './types';
+import { DEMO_WRAPPED_DATA } from './data/demoData';
 import {
   SceneIntro,
   SceneScreenTime,
@@ -32,18 +37,22 @@ import {
   SceneEnding,
 } from './components/ScenesPart2';
 import { DashboardModal } from './components/DashboardModal';
+import { ImportModal, SCANNER_RELEASE_URL } from './components/ImportModal';
+
+type AppMode = 'local' | 'online_landing' | 'demo' | 'imported';
 
 const TOTAL_SCENES = 14;
 const AUTO_PLAY_MS = 8500;
 
 export default function App() {
   const [data, setData] = useState<WrappedData | null>(null);
+  const [mode, setMode] = useState<AppMode>('online_landing');
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [scene, setScene] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [dashboardOpen, setDashboardOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
 
@@ -52,26 +61,38 @@ export default function App() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
 
-  const fetchData = useCallback(async () => {
+  const detectAndLoad = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      const res = await fetch('/api/wrapped');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json: WrappedData = await res.json();
-      setData(json);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Unable to reach local Windows Wrapped API');
-    } finally {
-      setLoading(false);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1600);
+      const res = await fetch('/api/wrapped', { signal: controller.signal });
+      clearTimeout(timeout);
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const json: WrappedData = await res.json();
+        setData(json);
+        setMode('local');
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // No local FastAPI backend reachable -> seamlessly switch to Mode A (Online / Vercel)
     }
+    setData(DEMO_WRAPPED_DATA);
+    setMode('online_landing');
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    detectAndLoad();
+  }, [detectAndLoad]);
 
   const handleRefresh = useCallback(async () => {
+    if (mode !== 'local') {
+      setImportOpen(true);
+      return;
+    }
     setRefreshing(true);
     try {
       const res = await fetch('/api/refresh', { method: 'POST' });
@@ -83,6 +104,26 @@ export default function App() {
     } finally {
       setRefreshing(false);
     }
+  }, [mode]);
+
+  const handleImported = useCallback((imported: WrappedData) => {
+    setData(imported);
+    setMode('imported');
+    setImportOpen(false);
+    setScene(1); // Launch directly into Total Screen Time reveal!
+  }, []);
+
+  const handleExploreDemo = useCallback(() => {
+    setData(DEMO_WRAPPED_DATA);
+    setMode('demo');
+    setScene(1);
+  }, []);
+
+  const handleExitDemoOrImported = useCallback(() => {
+    setData(DEMO_WRAPPED_DATA);
+    setMode('online_landing');
+    setAutoPlay(false);
+    setScene(0);
   }, []);
 
   const next = useCallback(() => setScene((s) => Math.min(TOTAL_SCENES - 1, s + 1)), []);
@@ -187,41 +228,61 @@ export default function App() {
     }
   };
 
-  if (loading) {
+  if (loading || !data) {
     return (
       <div className="w-screen h-screen bg-[#08090D] flex flex-col items-center justify-center text-white">
         <div className="w-10 h-10 rounded-full border-2 border-white/15 border-t-[#00E5FF] animate-spin mb-4" />
         <p className="font-display text-sm tracking-widest uppercase text-white/60">
-          Reading Windows 2026 Records...
+          Launching Windows Wrapped 2026...
         </p>
-      </div>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <div className="w-screen h-screen bg-[#08090D] flex flex-col items-center justify-center text-white p-6 text-center">
-        <h1 className="font-display text-2xl font-bold mb-2">Backend Not Reachable</h1>
-        <p className="text-white/60 text-sm max-w-md mb-6">
-          {error || 'Could not load wrapped_2026.json.'} Make sure the local FastAPI server is running
-          (use <code className="text-[#00E5FF]">Start-Windows-Wrapped.bat</code>).
-        </p>
-        <button
-          onClick={fetchData}
-          className="px-6 py-2.5 rounded-full bg-[#0078FF] text-sm font-semibold hover:bg-[#0078FF]/90 transition"
-        >
-          Retry
-        </button>
       </div>
     );
   }
 
   const cov = data.meta.data_coverage;
 
+  const onlineActions =
+    mode === 'online_landing' ? (
+      <>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-white text-[#08090D] font-display font-bold text-sm md:text-base shadow-2xl shadow-[#0078FF]/25 hover:bg-[#00E5FF] transition-colors"
+          >
+            <Upload size={18} />
+            Import My Data
+          </button>
+          <a
+            href={SCANNER_RELEASE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[#0078FF] hover:bg-[#0078FF]/90 text-white font-display font-semibold text-sm md:text-base transition-colors"
+          >
+            <Download size={17} />
+            Download Scanner
+          </a>
+        </div>
+        <button
+          onClick={handleExploreDemo}
+          className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white/90 transition"
+        >
+          <Sparkles size={13} className="text-[#C6FF00]" />
+          Explore Demo
+        </button>
+      </>
+    ) : undefined;
+
   const renderScene = () => {
     switch (scene) {
       case 0:
-        return <SceneIntro key="s0" data={data} onStart={next} />;
+        return (
+          <SceneIntro
+            key="s0"
+            data={data}
+            onStart={() => (mode === 'online_landing' ? setImportOpen(true) : next())}
+            onlineActions={onlineActions}
+          />
+        );
       case 1:
         return <SceneScreenTime key="s1" data={data} />;
       case 2:
@@ -270,59 +331,89 @@ export default function App() {
         onTouchEnd={onTouchEnd}
       >
         {/* Top segmented progress bar */}
-        <div className="fixed top-0 left-0 right-0 z-30 px-4 pt-3.5 flex items-center gap-1.5">
-          {Array.from({ length: TOTAL_SCENES }).map((_, i) => (
-            <button
-              key={i}
-              aria-label={`Go to scene ${i + 1}`}
-              onClick={() => setScene(i)}
-              className="flex-1 h-1 rounded-full bg-white/15 overflow-hidden group transition-all hover:h-1.5"
-            >
-              <div
-                className="h-full rounded-full transition-all duration-500"
-                style={{
-                  width: i <= scene ? '100%' : '0%',
-                  background: i === scene ? '#00E5FF' : 'rgba(255,255,255,0.75)',
-                }}
-              />
-            </button>
-          ))}
-        </div>
+        {mode !== 'online_landing' && (
+          <div className="fixed top-0 left-0 right-0 z-30 px-4 pt-3.5 flex items-center gap-1.5">
+            {Array.from({ length: TOTAL_SCENES }).map((_, i) => (
+              <button
+                key={i}
+                aria-label={`Go to scene ${i + 1}`}
+                onClick={() => setScene(i)}
+                className="flex-1 h-1 rounded-full bg-white/15 overflow-hidden group transition-all hover:h-1.5"
+              >
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: i <= scene ? '100%' : '0%',
+                    background: i === scene ? '#00E5FF' : 'rgba(255,255,255,0.75)',
+                  }}
+                />
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Top control bar */}
         <header className="fixed top-6 left-0 right-0 z-30 px-5 flex items-center justify-between pointer-events-none">
-          <button
-            onClick={() => setDashboardOpen(true)}
-            className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-[11px] font-medium text-white/80 hover:text-white hover:border-[#00E5FF]/50 transition"
-          >
-            <Database size={12} className="text-[#00E5FF]" />
-            <span>Coverage: {cov.coverage_percent}%</span>
-            <span className="hidden sm:inline text-white/45">
-              ({cov.covered_days}/{cov.days_elapsed_2026}d)
-            </span>
-          </button>
+          <div className="pointer-events-auto flex items-center gap-2">
+            {mode === 'demo' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#C6FF00]/15 border border-[#C6FF00]/40 text-[11px] font-bold tracking-wider uppercase text-[#C6FF00]">
+                Demo Mode
+              </span>
+            )}
+            {mode === 'imported' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#00E5FF]/15 border border-[#00E5FF]/40 text-[11px] font-bold tracking-wider uppercase text-[#00E5FF]">
+                Imported Report
+              </span>
+            )}
+            {mode !== 'online_landing' && (
+              <button
+                onClick={() => setDashboardOpen(true)}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-[11px] font-medium text-white/80 hover:text-white hover:border-[#00E5FF]/50 transition"
+              >
+                <Database size={12} className="text-[#00E5FF]" />
+                <span>Coverage: {cov.coverage_percent}%</span>
+                <span className="hidden sm:inline text-white/45">
+                  ({cov.covered_days}/{cov.days_elapsed_2026}d)
+                </span>
+              </button>
+            )}
+            {(mode === 'demo' || mode === 'imported') && (
+              <button
+                onClick={handleExitDemoOrImported}
+                title="Exit to import screen"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-[11px] text-white/75 hover:text-white transition"
+              >
+                <LogOut size={12} />
+                <span className="hidden sm:inline">{mode === 'demo' ? 'Exit Demo' : 'Import New'}</span>
+              </button>
+            )}
+          </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5">
-            <button
-              onClick={() => setAutoPlay((p) => !p)}
-              aria-label={autoPlay ? 'Pause autoplay' : 'Start autoplay'}
-              className="p-2 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-white/80 hover:text-white transition"
-            >
-              {autoPlay ? <Pause size={14} /> : <Play size={14} />}
-            </button>
+            {mode !== 'online_landing' && (
+              <>
+                <button
+                  onClick={() => setAutoPlay((p) => !p)}
+                  aria-label={autoPlay ? 'Pause autoplay' : 'Start autoplay'}
+                  className="p-2 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-white/80 hover:text-white transition"
+                >
+                  {autoPlay ? <Pause size={14} /> : <Play size={14} />}
+                </button>
+                <button
+                  onClick={() => setDashboardOpen(true)}
+                  aria-label="Open dashboard"
+                  className="p-2 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-white/80 hover:text-white transition"
+                >
+                  <LayoutDashboard size={14} />
+                </button>
+              </>
+            )}
             <button
               onClick={toggleSound}
               aria-label={soundOn ? 'Mute ambient audio' : 'Enable ambient audio'}
               className="p-2 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-white/80 hover:text-white transition"
             >
               {soundOn ? <Volume2 size={14} className="text-[#00E5FF]" /> : <VolumeX size={14} />}
-            </button>
-            <button
-              onClick={() => setDashboardOpen(true)}
-              aria-label="Open dashboard"
-              className="p-2 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-white/80 hover:text-white transition"
-            >
-              <LayoutDashboard size={14} />
             </button>
             <button
               onClick={toggleFullscreen}
@@ -338,29 +429,31 @@ export default function App() {
         <AnimatePresence mode="wait">{renderScene()}</AnimatePresence>
 
         {/* Bottom navigation bar */}
-        <footer className="fixed bottom-5 left-0 right-0 z-30 px-6 flex items-center justify-between pointer-events-none">
-          <div className="text-[11px] font-medium text-white/45 tracking-wider uppercase tabular-nums">
-            {String(scene + 1).padStart(2, '0')} / {TOTAL_SCENES}
-          </div>
-          <div className="pointer-events-auto flex items-center gap-2">
-            <button
-              onClick={prev}
-              disabled={scene === 0}
-              aria-label="Previous scene"
-              className="p-2.5 rounded-full bg-[#08090D]/60 backdrop-blur-md border border-white/15 text-white disabled:opacity-25 hover:bg-white/15 transition"
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              onClick={next}
-              disabled={scene === TOTAL_SCENES - 1}
-              aria-label="Next scene"
-              className="p-2.5 rounded-full bg-white text-[#08090D] disabled:opacity-25 hover:bg-[#00E5FF] transition"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </footer>
+        {mode !== 'online_landing' && (
+          <footer className="fixed bottom-5 left-0 right-0 z-30 px-6 flex items-center justify-between pointer-events-none">
+            <div className="text-[11px] font-medium text-white/45 tracking-wider uppercase tabular-nums">
+              {String(scene + 1).padStart(2, '0')} / {TOTAL_SCENES}
+            </div>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                onClick={prev}
+                disabled={scene === 0}
+                aria-label="Previous scene"
+                className="p-2.5 rounded-full bg-[#08090D]/60 backdrop-blur-md border border-white/15 text-white disabled:opacity-25 hover:bg-white/15 transition"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                onClick={next}
+                disabled={scene === TOTAL_SCENES - 1}
+                aria-label="Next scene"
+                className="p-2.5 rounded-full bg-white text-[#08090D] disabled:opacity-25 hover:bg-[#00E5FF] transition"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          </footer>
+        )}
 
         {/* Dashboard & Transparency Modal */}
         <DashboardModal
@@ -369,6 +462,15 @@ export default function App() {
           data={data}
           onRefresh={handleRefresh}
           refreshing={refreshing}
+          isLocalMode={mode === 'local'}
+        />
+
+        {/* Drag-and-Drop JSON Import Modal */}
+        <ImportModal
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          onImported={handleImported}
+          onExploreDemo={handleExploreDemo}
         />
       </div>
     </MotionConfig>

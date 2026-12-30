@@ -10,6 +10,7 @@ interface DashboardModalProps {
   data: WrappedData;
   onRefresh: () => void;
   refreshing: boolean;
+  isLocalMode?: boolean;
 }
 
 export const DashboardModal: React.FC<DashboardModalProps> = ({
@@ -18,6 +19,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
   data,
   onRefresh,
   refreshing,
+  isLocalMode = true,
 }) => {
   const cov = data.meta.data_coverage;
 
@@ -56,7 +58,7 @@ export const DashboardModal: React.FC<DashboardModalProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0078FF] hover:bg-[#0078FF]/90 text-sm font-medium transition disabled:opacity-60"
                 >
                   <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-                  {refreshing ? 'Refreshing...' : 'Refresh Data'}
+                  {refreshing ? 'Refreshing...' : isLocalMode ? 'Refresh Data' : 'Import New JSON'}
                 </button>
                 <button
                   onClick={onClose}

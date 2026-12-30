@@ -1,0 +1,25 @@
+# Exclude local Windows-only Python backend, data, and build artifacts from Vercel uploads
+backend/
+tracker/
+scripts/
+/data/
+dist/
+build/
+__pycache__/
+*.py
+*.pyc
+*.spec
+*.exe
+*.bat
+*.db
+*.db-shm
+*.db-wal
+*.xml
+*.csv
+*.etl
+*.dmp
+requirements.txt
+DATA-SOURCES.md
+frontend/node_modules/
+frontend/dist/
+.git/

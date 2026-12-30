@@ -1,5 +1,6 @@
 # Private local usage data — NEVER commit to Git
-data/
+/data/
+windows-wrapped-2026.json
 *.db
 *.db-shm
 *.db-wal
@@ -8,13 +9,20 @@ data/
 *.etl
 *.dmp
 
-# Environments & dependencies
+# Build artifacts & compiled executables
+build/
+dist/
+*.spec
+*.exe
+frontend/node_modules/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+
+# Environments & caches
 .venv/
 venv/
 __pycache__/
 *.pyc
-frontend/node_modules/
-frontend/dist/
 
 # Logs & OS files
 *.log
