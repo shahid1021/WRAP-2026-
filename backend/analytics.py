@@ -350,10 +350,25 @@ def run_analytics(refresh: bool = False) -> Dict[str, Any]:
     ]
     routine = _determine_routine(hourly_active_sec)
 
-    # --- 3. Foreground Applications (from UserAssist FocusTime) ---
-    ua_apps_raw = userassist.get("apps", []) if userassist.get("available") else []
+    # --- 3. Foreground Applications (prefer official SRUM durations if exported, else UserAssist FocusTime) ---
+    use_srum_apps = bool(srum.get("available") and srum.get("has_foreground_durations") and srum.get("apps"))
+    if use_srum_apps:
+        app_source_raw = srum.get("apps", [])
+        total_focus_sec = float(srum.get("total_focus_sec", 0.0))
+        app_source_note = srum.get("note", "Official Windows SRUM foreground durations.")
+        app_source_earliest = srum.get("earliest")
+        app_source_latest = srum.get("latest")
+        app_window_label = "Official Windows SRUM export (foreground duration)"
+    else:
+        app_source_raw = userassist.get("apps", []) if userassist.get("available") else []
+        total_focus_sec = userassist.get("total_focus_sec", 0.0) if userassist.get("available") else 0.0
+        app_source_note = userassist.get("note", "")
+        app_source_earliest = userassist.get("earliest_focus_exec")
+        app_source_latest = userassist.get("latest_focus_exec")
+        app_window_label = "UserAssist foreground snapshot (rolling counter, not full-year 2026)"
+
     apps_formatted = []
-    for idx, a in enumerate(ua_apps_raw, start=1):
+    for idx, a in enumerate(app_source_raw, start=1):
         apps_formatted.append({
             "rank": idx,
             "name": a["name"],
@@ -367,7 +382,6 @@ def run_analytics(refresh: bool = False) -> Dict[str, Any]:
             "last_executed": a["last_executed"],
             "raw_ids": a["raw_ids"],
         })
-    total_focus_sec = userassist.get("total_focus_sec", 0.0) if userassist.get("available") else 0.0
     total_focus_fmt = fmt_hm(total_focus_sec)
 
     # Category Breakdown (from measured foreground focus time)
@@ -452,10 +466,10 @@ def run_analytics(refresh: bool = False) -> Dict[str, Any]:
             "name": "Windows SRUM (SRUDB.dat / powercfg /srumutil)",
             "status": "available" if srum.get("available") else "requires_admin",
             "classification": "Recorded" if srum.get("available") else "Unavailable",
-            "earliest": None,
-            "latest": None,
+            "earliest": srum.get("earliest"),
+            "latest": srum.get("latest"),
             "measures": "30-60 days of official Windows per-app foreground time, energy & network usage",
-            "limitations": "Access denied without Administrator privileges. Optional script scripts/export_srum_admin.bat provided.",
+            "limitations": srum.get("note") if srum.get("available") else "Access denied without Administrator privileges. Optional script scripts/export_srum_admin.bat provided.",
             "foreground_or_system": "Foreground + Background Per-App",
         },
         {
@@ -502,9 +516,9 @@ def run_analytics(refresh: bool = False) -> Dict[str, Any]:
                 "reconstructed_weekly_days": reconstructed_days,
                 "days_elapsed_2026": days_elapsed_in_2026,
                 "coverage_percent": coverage_pct,
-                "app_focus_window_note": "UserAssist foreground snapshot (rolling counter, not full-year 2026)",
-                "app_focus_earliest": userassist.get("earliest_focus_exec"),
-                "app_focus_latest": userassist.get("latest_focus_exec"),
+                "app_focus_window_note": app_window_label,
+                "app_focus_earliest": app_source_earliest,
+                "app_focus_latest": app_source_latest,
             },
             "hardware": sysinfo.get("hardware", {}),
             "battery_health": battery.get("batteries", [{}])[0] if battery.get("batteries") else None,
@@ -526,7 +540,8 @@ def run_analytics(refresh: bool = False) -> Dict[str, Any]:
                 "app_count": len(apps_formatted),
                 "classification": "Recorded",
                 "is_full_year": False,
-                "note": userassist.get("note", ""),
+                "source": "srum" if use_srum_apps else "userassist",
+                "note": app_source_note,
             },
             "top_app": apps_formatted[0] if apps_formatted else None,
             "top_10_apps": apps_formatted[:10],
