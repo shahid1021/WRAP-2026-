@@ -13,6 +13,7 @@ import {
   Zap,
   ShieldAlert,
   Check,
+  UserPlus,
 } from 'lucide-react';
 import type { WrappedData } from '../types';
 import { SceneShell, ProvenanceBadge } from './SceneShell';
@@ -445,8 +446,9 @@ export const SceneEnding: React.FC<{
   onOpenDashboard: () => void;
   onRefresh: () => void;
   onJumpSummary: () => void;
+  onCreateOwn?: () => void;
   refreshing: boolean;
-}> = ({ data, onReplay, onOpenDashboard, onRefresh, onJumpSummary, refreshing }) => {
+}> = ({ data, onReplay, onOpenDashboard, onRefresh, onJumpSummary, onCreateOwn, refreshing }) => {
   return (
     <SceneShell
       gradient="radial-gradient(circle at 50% 45%, #111c44 0%, #08090D 62%, #050608 100%)"
@@ -491,6 +493,14 @@ export const SceneEnding: React.FC<{
             <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
             {refreshing ? 'Refreshing...' : 'Refresh Data'}
           </button>
+          {onCreateOwn && (
+            <button
+              onClick={onCreateOwn}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#C6FF00] text-[#08090D] hover:bg-[#C6FF00]/90 font-display font-bold text-sm transition"
+            >
+              <UserPlus size={16} /> Create Your Own Wrapped
+            </button>
+          )}
         </div>
 
         <p className="text-xs text-white/40 mt-10 max-w-md">

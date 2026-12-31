@@ -15,9 +15,11 @@ import {
   Download,
   Sparkles,
   LogOut,
+  UserPlus,
 } from 'lucide-react';
 import type { WrappedData } from './types';
 import { DEMO_WRAPPED_DATA } from './data/demoData';
+import { decodeWrappedFromHash } from './utils/urlPayload';
 import {
   SceneIntro,
   SceneScreenTime,
@@ -54,6 +56,8 @@ export default function App() {
   const [dashboardOpen, setDashboardOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isCustomImport, setIsCustomImport] = useState(false);
+  const [defaultSnapshot, setDefaultSnapshot] = useState<WrappedData | null>(null);
   const [soundOn, setSoundOn] = useState(false);
 
   const touchStartX = useRef<number | null>(null);
@@ -63,6 +67,27 @@ export default function App() {
 
   const detectAndLoad = useCallback(async () => {
     setLoading(true);
+
+    // 0. Zero-upload Auto-Launch from WindowsWrapped-Scanner.exe (#wrapped=<gzip-b64>)
+    if (window.location.hash.startsWith('#wrapped=')) {
+      const decoded = await decodeWrappedFromHash(window.location.hash);
+      if (decoded.ok && decoded.data) {
+        setData(decoded.data);
+        setIsCustomImport(true);
+        setMode('imported');
+        setScene(0);
+        // Clean hash from address bar without reload
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        // Still attempt loading default snapshot in background for "Back to Shahid's"
+        fetch('/wrapped_2026.json')
+          .then((r) => (r.ok && (r.headers.get('content-type') || '').includes('application/json') ? r.json() : null))
+          .then((snap) => { if (snap) setDefaultSnapshot(snap); })
+          .catch(() => {});
+        setLoading(false);
+        return;
+      }
+    }
+
     // 1. Mode B (Local): live FastAPI backend
     try {
       const controller = new AbortController();
@@ -73,6 +98,8 @@ export default function App() {
       if (res.ok && contentType.includes('application/json')) {
         const json: WrappedData = await res.json();
         setData(json);
+        setDefaultSnapshot(json);
+        setIsCustomImport(false);
         setMode('local');
         setLoading(false);
         return;
@@ -88,6 +115,8 @@ export default function App() {
       if (res.ok && contentType.includes('application/json')) {
         const json: WrappedData = await res.json();
         setData(json);
+        setDefaultSnapshot(json);
+        setIsCustomImport(false);
         setMode('imported');
         setLoading(false);
         return;
@@ -125,6 +154,7 @@ export default function App() {
 
   const handleImported = useCallback((imported: WrappedData) => {
     setData(imported);
+    setIsCustomImport(true);
     setMode('imported');
     setImportOpen(false);
     setScene(1); // Launch directly into Total Screen Time reveal!
@@ -132,16 +162,26 @@ export default function App() {
 
   const handleExploreDemo = useCallback(() => {
     setData(DEMO_WRAPPED_DATA);
+    setIsCustomImport(false);
     setMode('demo');
     setScene(1);
   }, []);
 
   const handleExitDemoOrImported = useCallback(() => {
+    if (defaultSnapshot) {
+      setData(defaultSnapshot);
+      setIsCustomImport(false);
+      setMode('imported');
+      setAutoPlay(false);
+      setScene(0);
+      return;
+    }
     setData(DEMO_WRAPPED_DATA);
+    setIsCustomImport(false);
     setMode('online_landing');
     setAutoPlay(false);
     setScene(0);
-  }, []);
+  }, [defaultSnapshot]);
 
   const next = useCallback(() => setScene((s) => Math.min(TOTAL_SCENES - 1, s + 1)), []);
   const prev = useCallback(() => setScene((s) => Math.max(0, s - 1)), []);
@@ -333,6 +373,7 @@ export default function App() {
             onOpenDashboard={() => setDashboardOpen(true)}
             onRefresh={handleRefresh}
             onJumpSummary={() => setScene(12)}
+            onCreateOwn={() => setImportOpen(true)}
             refreshing={refreshing}
           />
         );
@@ -389,19 +430,30 @@ export default function App() {
                 </span>
               </button>
             )}
-            {(mode === 'demo' || mode === 'imported') && (
+            {(mode === 'demo' || isCustomImport) && (
               <button
                 onClick={handleExitDemoOrImported}
-                title="Exit to import screen"
+                title="Back to default Wrapped"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#08090D]/55 backdrop-blur-md border border-white/12 text-[11px] text-white/75 hover:text-white transition"
               >
                 <LogOut size={12} />
-                <span className="hidden sm:inline">{mode === 'demo' ? 'Exit Demo' : 'Import New'}</span>
+                <span className="hidden sm:inline">
+                  {defaultSnapshot ? `Back to ${defaultSnapshot.meta.user_display_name}'s` : mode === 'demo' ? 'Exit Demo' : 'Import New'}
+                </span>
               </button>
             )}
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5">
+            {mode !== 'online_landing' && (
+              <button
+                onClick={() => setImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white transition"
+              >
+                <UserPlus size={12} className="text-[#00E5FF]" />
+                <span className="hidden sm:inline">Create Your Own</span>
+              </button>
+            )}
             {mode !== 'online_landing' && (
               <>
                 <button
